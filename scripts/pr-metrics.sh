@@ -47,8 +47,11 @@ TOTAL_ALLOCS=$(echo "$METRICS_DATA" | grep "go_memstats_alloc_bytes_total" | gre
 TOTAL_ALLOCS_MB=$(echo "$TOTAL_ALLOCS" | awk '{printf "%.1f", $1/1024/1024}' 2>/dev/null || echo "0.0")
 
 # Garbage Collection Metrics
-GC_COUNT=$(echo "$METRICS_DATA" | grep "go_gc_duration_seconds_count" | grep -o '[0-9]\+' || echo "0")
-GC_TOTAL_TIME=$(echo "$METRICS_DATA" | grep "go_gc_duration_seconds_sum" | grep -o '[0-9.]\+' || echo "0")
+# awk reads the sample value whole: a sum printed as 1.2e-05 must stay one number on one line.
+GC_COUNT=$(echo "$METRICS_DATA" | awk '/^go_gc_duration_seconds_count / {print $2; exit}')
+GC_TOTAL_TIME=$(echo "$METRICS_DATA" | awk '/^go_gc_duration_seconds_sum / {print $2; exit}')
+GC_COUNT="${GC_COUNT:-0}"
+GC_TOTAL_TIME="${GC_TOTAL_TIME:-0}"
 GC_AVG_MS=$(echo "$GC_TOTAL_TIME $GC_COUNT" | awk '{if($2>0) printf "%.2f", ($1/$2)*1000; else print "0"}' 2>/dev/null || echo "0")
 
 # Resource Metrics - robust cross-platform parsing
