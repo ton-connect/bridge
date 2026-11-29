@@ -75,5 +75,5 @@ func IsNonBrowserUserAgent(userAgent string) bool {
 }
 
 func skipMessageLimit(c echo.Context) bool {
-	return c.Path() != messagePath || SkipRateLimits(c)
+	return SkipRateLimits(c) || c.Path() != messagePath
 }

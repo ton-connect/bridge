@@ -169,7 +169,7 @@ func main() {
 	e.Use(p.HandlerFunc)
 	app.UseMessageRateLimits(e, config.Config.RPSLimit, config.Config.RPSBurst, config.Config.NonBrowserRPSLimit, config.Config.NonBrowserRPSBurst)
 	e.Use(app.ConnectionsLimitMiddleware(bridge_middleware.NewConnectionLimiter(config.Config.ConnectionsLimit, extractor), func(c echo.Context) bool {
-		if c.Path() != "/bridge/events" || app.SkipRateLimits(c) {
+		if app.SkipRateLimits(c) || c.Path() != "/bridge/events" {
 			return true
 		}
 		return false

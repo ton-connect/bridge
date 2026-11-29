@@ -153,12 +153,6 @@ func TestBypassTokenCountedOncePerRequest(t *testing.T) {
 	t.Cleanup(func() { config.Config.RateLimitsByPassToken = previous })
 
 	e := newLimitedEcho(t, limits{rps: 1, nonBrowserRPS: 1})
-	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
-			SkipRateLimits(c)
-			return next(c)
-		}
-	})
 	header := http.Header{"X-Forwarded-For": {"198.51.100.9"}, "Authorization": {"Bearer " + token}}
 	before := testutil.ToFloat64(TokenUsageMetric.WithLabelValues(token))
 	for i := 0; i < 5; i++ {
@@ -168,5 +162,9 @@ func TestBypassTokenCountedOncePerRequest(t *testing.T) {
 	}
 	if got := testutil.ToFloat64(TokenUsageMetric.WithLabelValues(token)) - before; got != 5 {
 		t.Fatalf("token usage grew by %v over 5 requests, want 5", got)
+	}
+	post(e, "/bridge/verify", scriptUA, header)
+	if got := testutil.ToFloat64(TokenUsageMetric.WithLabelValues(token)) - before; got != 6 {
+		t.Fatalf("token usage grew by %v after one more request to an unlimited route, want 6", got)
 	}
 }
