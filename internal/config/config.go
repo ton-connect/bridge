@@ -38,6 +38,7 @@ var Config = struct {
 	// Performance & Limits
 	HeartbeatInterval     int      `env:"HEARTBEAT_INTERVAL" envDefault:"10"`
 	RPSLimit              int      `env:"RPS_LIMIT" envDefault:"10"`
+	RPSBurst              int      `env:"RPS_BURST" envDefault:"0"`
 	NonBrowserRPSLimit    int      `env:"NON_BROWSER_RPS_LIMIT" envDefault:"0"`
 	NonBrowserRPSBurst    int      `env:"NON_BROWSER_RPS_BURST" envDefault:"0"`
 	ConnectionsLimit      int      `env:"CONNECTIONS_LIMIT" envDefault:"50"`

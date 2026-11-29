@@ -192,10 +192,9 @@ func main() {
 		return !slices.Contains(routePaths(), c.Path())
 	})
 	e.Use(p.HandlerFunc)
-	e.Use(app.MessageRateLimiter(config.Config.RPSLimit))
-	e.Use(app.NonBrowserMessageRateLimiter(config.Config.NonBrowserRPSLimit, config.Config.NonBrowserRPSBurst))
+	app.UseMessageRateLimits(e, config.Config.RPSLimit, config.Config.RPSBurst, config.Config.NonBrowserRPSLimit, config.Config.NonBrowserRPSBurst)
 	e.Use(app.ConnectionsLimitMiddleware(bridge_middleware.NewConnectionLimiter(config.Config.ConnectionsLimit, extractor), func(c echo.Context) bool {
-		if app.SkipRateLimitsByToken(c.Request()) || c.Path() != "/bridge/events" {
+		if c.Path() != "/bridge/events" || app.SkipRateLimits(c) {
 			return true
 		}
 		return false

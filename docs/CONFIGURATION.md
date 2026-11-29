@@ -24,6 +24,7 @@ Complete reference for all environment variables supported by TON Connect Bridge
 |----------|------|---------|-------------|
 | `HEARTBEAT_INTERVAL` | int | `10` | SSE heartbeat interval (seconds) |
 | `RPS_LIMIT` | int | `1` | Requests/sec per IP for `/bridge/message` |
+| `RPS_BURST` | int | `0` | Burst allowed on `/bridge/message` on top of `RPS_LIMIT`; never lower than the limit itself |
 | `NON_BROWSER_RPS_LIMIT` | int | `0` | Tighter requests/sec per IP on `/bridge/message` for clients whose `User-Agent` does not start with `Mozilla/` (HTTP libraries, no header). `0` disables it |
 | `NON_BROWSER_RPS_BURST` | int | `0` | Burst allowed on top of `NON_BROWSER_RPS_LIMIT`; never lower than the limit itself |
 | `CONNECTIONS_LIMIT` | int | `50` | Max concurrent SSE connections per IP |
@@ -35,7 +36,7 @@ Complete reference for all environment variables supported by TON Connect Bridge
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `CORS_ENABLE` | bool | `false` | Enable CORS: origins `*`, methods `GET/POST/OPTIONS`, credentials `true` |
-| `TRUSTED_PROXY_RANGES` | string | `0.0.0.0/0` | Trusted proxy CIDRs for `X-Forwarded-For` (comma-separated)<br>Example: `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` |
+| `TRUSTED_PROXY_RANGES` | string | `0.0.0.0/0` | Trusted proxy CIDRs for `X-Forwarded-For` (comma-separated)<br>Example: `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`<br>Behind a proxy, set this to the proxy's own ranges: with the default every address is trusted and all clients share the proxy's rate-limit and connection-limit budget |
 | `SELF_SIGNED_TLS` | bool | `false` | ⚠️ **Dev only**: Self-signed TLS cert. Use nginx/Cloudflare in prod |
 
 ## SSE Connection Lifetime
