@@ -2,6 +2,7 @@ package utils
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -160,5 +161,24 @@ func TestRealIPExtractor(t *testing.T) {
 				t.Errorf("realIP.Extract() = %q, want %q", result, tt.want)
 			}
 		})
+	}
+}
+
+func TestRealIPExtractorSeparateForwardedForLines(t *testing.T) {
+	extractor, err := NewRealIPExtractor([]string{"192.168.1.0/24"})
+	if err != nil {
+		t.Fatalf("failed to create RealIPExtractor: %v", err)
+	}
+	joined := httptest.NewRequest(http.MethodGet, "/", nil)
+	joined.RemoteAddr = "192.168.1.1:4711"
+	joined.Header.Set("X-Forwarded-For", "198.51.100.1, 203.0.113.1")
+
+	split := httptest.NewRequest(http.MethodGet, "/", nil)
+	split.RemoteAddr = "192.168.1.1:4711"
+	split.Header.Add("X-Forwarded-For", "198.51.100.1")
+	split.Header.Add("X-Forwarded-For", "203.0.113.1")
+
+	if got, want := extractor.Extract(split), extractor.Extract(joined); got != want || got != "203.0.113.1" {
+		t.Fatalf("split lines gave %q, one line gave %q, want 203.0.113.1 for both", got, want)
 	}
 }

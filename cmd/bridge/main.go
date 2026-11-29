@@ -30,7 +30,6 @@ import (
 	"github.com/ton-connect/bridge/internal/v1/storage"
 	"github.com/ton-connect/bridge/tonmetrics"
 	"golang.org/x/exp/slices"
-	"golang.org/x/time/rate"
 )
 
 // configureV1Logrus configures the global logrus logger that the still-on-logrus v1 code uses: JSON
@@ -108,6 +107,7 @@ func main() {
 	}()
 
 	e := echo.New()
+	app.UseRealClientIP(e, extractor)
 	e.Use(middleware.RecoverWithConfig(middleware.RecoverConfig{
 		Skipper:           nil,
 		DisableStackAll:   true,
@@ -167,17 +167,9 @@ func main() {
 		return !slices.Contains(routePaths(), c.Path())
 	})
 	e.Use(p.HandlerFunc)
-	e.Use(middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
-		Skipper: func(c echo.Context) bool {
-			if app.SkipRateLimitsByToken(c.Request()) || c.Path() != "/bridge/message" {
-				return true
-			}
-			return false
-		},
-		Store: middleware.NewRateLimiterMemoryStore(rate.Limit(config.Config.RPSLimit)),
-	}))
+	app.UseMessageRateLimits(e, config.Config.RPSLimit, config.Config.RPSBurst, config.Config.NonBrowserRPSLimit, config.Config.NonBrowserRPSBurst)
 	e.Use(app.ConnectionsLimitMiddleware(bridge_middleware.NewConnectionLimiter(config.Config.ConnectionsLimit, extractor), func(c echo.Context) bool {
-		if app.SkipRateLimitsByToken(c.Request()) || c.Path() != "/bridge/events" {
+		if app.SkipRateLimits(c) || c.Path() != "/bridge/events" {
 			return true
 		}
 		return false

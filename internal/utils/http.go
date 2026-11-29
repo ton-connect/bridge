@@ -3,6 +3,7 @@ package utils
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/realclientip/realclientip-go"
@@ -67,12 +68,8 @@ var remoteAddrStrategy = realclientip.RemoteAddrStrategy{}
 func (e *RealIPExtractor) Extract(request *http.Request) string {
 	headers := request.Header.Clone()
 
-	newXForwardedFor := []string{}
-	oldXForwardedFor := headers.Get("X-Forwarded-For")
-
-	if oldXForwardedFor != "" {
-		newXForwardedFor = append(newXForwardedFor, oldXForwardedFor)
-	}
+	// A proxy may append its entry as a separate header line, so every line counts, in order.
+	newXForwardedFor := slices.Clone(headers.Values("X-Forwarded-For"))
 
 	remoteAddr := remoteAddrStrategy.ClientIP(nil, request.RemoteAddr)
 	if remoteAddr == "" || len(newXForwardedFor) == 0 {
