@@ -2,3 +2,4 @@ prod:
   sha: "3b15e76"
 staging:
   branch: master
+# release policy check
