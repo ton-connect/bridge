@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -62,13 +61,7 @@ var (
 	})
 )
 
-type stream struct {
-	Sessions []*Session
-	mux      sync.RWMutex
-}
 type handler struct {
-	Mux               sync.RWMutex
-	Connections       map[string]*stream
 	storage           storagev3.Storage
 	eventIDGen        *EventIDGenerator
 	heartbeatInterval time.Duration
@@ -80,8 +73,6 @@ type handler struct {
 func NewHandler(s storagev3.Storage, heartbeatInterval time.Duration, extractor *utils.RealIPExtractor, timeProvider ntp.TimeProvider, collector analytics.EventCollector, builder analytics.EventBuilder) *handler {
 	// TODO support extractor in v3
 	h := handler{
-		Mux:               sync.RWMutex{},
-		Connections:       make(map[string]*stream),
 		storage:           s,
 		eventIDGen:        NewEventIDGenerator(timeProvider),
 		realIP:            extractor,
@@ -528,31 +519,8 @@ func (h *handler) ConnectVerifyHandler(c echo.Context) error {
 }
 
 func (h *handler) removeConnection(ses *Session, traceID string) {
-	logger := slog.With("prefix", "removeConnection")
-	logger.Info("remove session", "client_ids", ses.ClientIds)
+	slog.Info("remove session", "prefix", "removeConnection", "client_ids", ses.ClientIds)
 	for _, id := range ses.ClientIds {
-		h.Mux.RLock()
-		s, ok := h.Connections[id]
-		h.Mux.RUnlock()
-		if !ok {
-			logger.Info("alredy removed")
-			continue
-		}
-		s.mux.Lock()
-		for i := range s.Sessions {
-			if s.Sessions[i] == ses {
-				s.Sessions[i] = s.Sessions[len(s.Sessions)-1]
-				s.Sessions = s.Sessions[:len(s.Sessions)-1]
-				break
-			}
-		}
-		s.mux.Unlock()
-
-		if len(s.Sessions) == 0 {
-			h.Mux.Lock()
-			delete(h.Connections, id)
-			h.Mux.Unlock()
-		}
 		activeSubscriptionsMetric.Dec()
 		if h.eventCollector != nil {
 			_ = h.eventCollector.TryAdd(h.eventBuilder.NewBridgeEventsClientUnsubscribedEvent(id, traceID))
@@ -561,27 +529,10 @@ func (h *handler) removeConnection(ses *Session, traceID string) {
 }
 
 func (h *handler) CreateSession(clientIds []string, lastEventId int64, traceID string) *Session {
-	logger := slog.With("prefix", "CreateSession")
-	logger.Info("make new session", "client_ids", clientIds)
+	slog.Info("make new session", "prefix", "CreateSession", "client_ids", clientIds)
 	session := NewSession(h.storage, clientIds, lastEventId)
 	activeConnectionMetric.Inc()
 	for _, id := range clientIds {
-		h.Mux.RLock()
-		s, ok := h.Connections[id]
-		h.Mux.RUnlock()
-		if ok {
-			s.mux.Lock()
-			s.Sessions = append(s.Sessions, session)
-			s.mux.Unlock()
-		} else {
-			h.Mux.Lock()
-			h.Connections[id] = &stream{
-				mux:      sync.RWMutex{},
-				Sessions: []*Session{session},
-			}
-			h.Mux.Unlock()
-		}
-
 		activeSubscriptionsMetric.Inc()
 		if h.eventCollector != nil {
 			_ = h.eventCollector.TryAdd(h.eventBuilder.NewBridgeEventsClientSubscribedEvent(id, traceID))

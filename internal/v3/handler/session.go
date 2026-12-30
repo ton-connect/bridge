@@ -65,10 +65,9 @@ func (s *Session) closeLocked() {
 	}
 	s.closed = true
 
-	logger := slog.With("prefix", "Session.Close")
 	err := s.storage.Unsub(context.Background(), s.ClientIds, s.messageCh)
 	if err != nil {
-		logger.Error("failed to unsubscribe from storage", "err", err)
+		slog.Error("failed to unsubscribe from storage", "prefix", "Session.Close", "err", err)
 	}
 
 	close(s.Closer)
