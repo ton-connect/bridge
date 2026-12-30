@@ -73,7 +73,6 @@ func TestEventRegistrationHandler_ClientGoneBeforeStart(t *testing.T) {
 	}
 	h := NewHandler(store, 10*time.Second, extractor, ntp.NewLocalTimeProvider(), nil, nil)
 
-	// A client id per request keeps the handler's per-client connection list out of the race.
 	const workers, requests = 8, 500
 	clientID := func(n int) string { return fmt.Sprintf("%064x", n) }
 
@@ -96,5 +95,33 @@ func TestEventRegistrationHandler_ClientGoneBeforeStart(t *testing.T) {
 		if err := store.Pub(context.Background(), msg, 60); err != nil {
 			t.Fatalf("Pub() error = %v", err)
 		}
+	}
+}
+
+type failingUnsubStorage struct {
+	storagev3.Storage
+	attempts int
+}
+
+func (s *failingUnsubStorage) Unsub(context.Context, []string, chan<- models.SseMessage) error {
+	s.attempts++
+	return errors.New("unsubscribe failed")
+}
+
+func TestSession_CloseAfterUnsubscribeFailure(t *testing.T) {
+	store := &failingUnsubStorage{}
+	session := NewSession(store, []string{defaultClientID}, 0)
+	session.Close()
+	session.Close()
+	if store.attempts != 1 {
+		t.Fatalf("unsubscribe called %d times", store.attempts)
+	}
+	select {
+	case _, ok := <-session.GetMessages():
+		if ok {
+			t.Fatal("unexpected message on a closed session")
+		}
+	default:
+		t.Fatal("session still open after unsubscribe failure")
 	}
 }
